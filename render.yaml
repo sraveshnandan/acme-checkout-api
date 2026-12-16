@@ -20,4 +20,4 @@ services:
       - key: XECURECODE_API_KEY
         sync: false
       - key: XECURECODE_SERVICE_ID
-        sync: false
+        value: ac42c08c-e614-4c9f-b9ff-1b174b01f616
