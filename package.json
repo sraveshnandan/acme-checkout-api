@@ -10,7 +10,12 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "check": "node --check src/server.js"
+    "check": "node --check src/server.js && npm run check:runbook",
+    "check:runbook": "node --check scripts/lib/runbook.mjs && node --check scripts/provision-staging-service.mjs && node --check scripts/configure-render-env.mjs && node --check scripts/run-staging-e2e.mjs && node --check scripts/cleanup-staging.mjs",
+    "provision:staging": "node scripts/provision-staging-service.mjs",
+    "configure:render": "node scripts/configure-render-env.mjs",
+    "e2e:staging": "node scripts/run-staging-e2e.mjs",
+    "cleanup:staging": "node scripts/cleanup-staging.mjs"
   },
   "dependencies": {
     "express": "4.22.3",

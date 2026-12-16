@@ -37,3 +37,14 @@ The service uses `https://api.xecurecode.in/api/v1/ingest` by default. The app d
 3. Generate a bounded burst of the same kind and confirm the response says `telemetry: "sent"` to exercise occurrence grouping.
 4. Inspect the service events/case/RCA in XecureCode using the service, release, commit SHA, fingerprint, and correlation ID.
 5. Resolve or reset the test case through the normal dashboard workflow. Do not dispatch a production rollback from this fixture without an explicit approval and a disposable target.
+
+## Staging provisioning and E2E runbook
+
+The executable staging workflow is documented in [`docs/staging-e2e-runbook.md`](docs/staging-e2e-runbook.md). It provides:
+
+- `npm run provision:staging` — create or validate an exact `STAGING` XecureCode service.
+- `npm run configure:render` — set the fixture's Render variables through the per-variable API without replacing unrelated variables.
+- `npm run e2e:staging` — verify the baseline, raise one bounded failure, and poll for its event and case.
+- `npm run cleanup:staging` — remove the disposable XecureCode service, with explicit confirmation; Render service deletion is never performed.
+
+All control-plane tokens and ingest keys are supplied at runtime through environment variables. The provisioning script deliberately does not create or print an ingest key; create a short-lived ingest-only key in the XecureCode dashboard and pass it as `XECURECODE_API_KEY`.
