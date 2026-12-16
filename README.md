@@ -11,7 +11,7 @@ npm test
 npm start
 ```
 
-The fixture is useful without credentials for health and API smoke tests. Set `XECURECODE_API_KEY` and `XECURECODE_SERVICE_ID` to enable telemetry capture.
+The fixture is useful without credentials for health and API smoke tests. Set `XECURECODE_API_KEY` to an ingest-scoped key for service `ac42c08c-e614-4c9f-b9ff-1b174b01f616` to enable telemetry capture. The key is never committed.
 
 ## Routes
 
@@ -19,7 +19,7 @@ The fixture is useful without credentials for health and API smoke tests. Set `X
 - `GET /api/ok` — normal request with an `x-request-id` correlation header.
 - `GET /api/status` — safe runtime and failure-injection metadata.
 - `GET /api/fail?kind=database|dependency|validation|auth|network|critical` — raises one deterministic error and returns a sanitized 500 response. The SDK Express middleware captures it.
-- `GET /api/fail/burst?count=5&kind=database` — captures a bounded burst (maximum 10) and returns 202. This is for controlled occurrence/severity testing.
+- `GET /api/fail/burst?count=5&kind=database` — captures a bounded burst (maximum 10) with one stable fingerprint, flushes it, and returns 202. The response reports `telemetry: "sent"`, `"failed"`, or `"disabled"`.
 
 ## Render configuration
 
@@ -33,7 +33,7 @@ The service uses `https://api.xecurecode.in/api/v1/ingest` by default. The app d
 ## Test sequence
 
 1. Confirm `/health` and `/api/ok` are healthy.
-2. Generate one `database` failure and record its `x-request-id`.
-3. Generate a bounded burst of the same kind to exercise occurrence grouping.
-4. Inspect the service events/case/RCA in XecureCode.
+2. Generate one `database` failure and record its `x-request-id`. The same value is included in the event request context as `x-request-id`.
+3. Generate a bounded burst of the same kind and confirm the response says `telemetry: "sent"` to exercise occurrence grouping.
+4. Inspect the service events/case/RCA in XecureCode using the service, release, commit SHA, fingerprint, and correlation ID.
 5. Resolve or reset the test case through the normal dashboard workflow. Do not dispatch a production rollback from this fixture without an explicit approval and a disposable target.
