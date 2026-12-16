@@ -16,6 +16,20 @@ const failureMessages = {
   critical: "Critical payment processing invariant failed",
 };
 
+const telemetrySensitiveHeaders = ["xc-api-key", "xc-service-id", "x-xecurecode-deployment-nonce", "x-xecurecode-deployment-attestation"];
+
+function telemetryRequest(req) {
+  const request = Object.create(req);
+  const headers = { ...req.headers };
+
+  for (const header of telemetrySensitiveHeaders) {
+    if (header in headers) headers[header] = "[REDACTED]";
+  }
+
+  Object.defineProperty(request, "headers", { value: headers, enumerable: true });
+  return request;
+}
+
 function createReliabilityClient() {
   const apiKey = process.env.XECURECODE_API_KEY;
   const serviceId = process.env.XECURECODE_SERVICE_ID;
@@ -44,6 +58,7 @@ export function createApp({ reliability = createReliabilityClient() } = {}) {
   app.use((req, res, next) => {
     const requestId = req.header("x-request-id") || crypto.randomUUID();
     req.requestId = requestId;
+    req.headers["x-request-id"] = requestId;
     res.setHeader("x-request-id", requestId);
     res.setHeader("x-service-name", serviceName);
     next();
@@ -94,25 +109,44 @@ export function createApp({ reliability = createReliabilityClient() } = {}) {
     next(error);
   });
 
-  app.get("/api/fail/burst", (req, res) => {
+  app.get("/api/fail/burst", async (req, res) => {
     const requested = Number.parseInt(String(req.query.count || "1"), 10);
     const count = Number.isFinite(requested) ? Math.max(1, Math.min(requested, 10)) : 1;
     const kind = typeof req.query.kind === "string" ? req.query.kind : "runtime";
     const message = failureMessages[kind] || "Deterministic test failure raised by the Node SDK fixture";
+    let telemetry = "disabled";
 
     if (reliability) {
+      const error = new Error(message);
+      error.name = "InjectedBurstError";
+      error.failureKind = kind;
+      const request = telemetryRequest(req);
+      const captures = [];
+
       for (let index = 0; index < count; index += 1) {
-        const error = new Error(`${message} (burst ${index + 1}/${count})`);
-        error.name = "InjectedBurstError";
-        reliability.captureSync(error, req);
+        try {
+          captures.push(Promise.resolve(reliability.capture(error, request)));
+        } catch (captureError) {
+          captures.push(Promise.reject(captureError));
+        }
       }
+
+      telemetry = "sent";
+      try {
+        await reliability.flush();
+      } catch {
+        telemetry = "failed";
+      }
+      const results = await Promise.allSettled(captures);
+      if (results.some((result) => result.status === "rejected")) telemetry = "failed";
     }
 
-    res.status(202).json({ accepted: true, count, kind, requestId: req.requestId });
+    res.status(202).json({ accepted: true, count, kind, requestId: req.requestId, telemetry });
   });
 
   if (reliability) {
-    app.use(reliability.middleware());
+    const sdkMiddleware = reliability.middleware();
+    app.use((error, req, res, next) => sdkMiddleware(error, telemetryRequest(req), res, next));
   }
 
   app.use((error, req, res, _next) => {
