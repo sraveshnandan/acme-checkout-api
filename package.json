@@ -1,0 +1,19 @@
+{
+  "name": "xecurecode-node-sdk-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "check": "node --check src/server.js"
+  },
+  "dependencies": {
+    "express": "4.22.3",
+    "xecurecode-reliability-sdk": "0.3.0"
+  }
+}

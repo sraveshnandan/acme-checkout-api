@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: xecurecode-node-sdk-e2e
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVICE_NAME
+        value: xecurecode-node-sdk-e2e
+      - key: RELEASE
+        value: render-main
+      - key: XECURECODE_ENDPOINT
+        value: https://api.xecurecode.in/api/v1/ingest
+      - key: XECURECODE_API_KEY
+        sync: false
+      - key: XECURECODE_SERVICE_ID
+        sync: false
