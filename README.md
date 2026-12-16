@@ -11,7 +11,7 @@ npm test
 npm start
 ```
 
-The fixture is useful without credentials for health and API smoke tests. Set `XECURECODE_API_KEY` to an ingest-scoped key for service `ac42c08c-e614-4c9f-b9ff-1b174b01f616` to enable telemetry capture. The key is never committed.
+The fixture is useful without credentials for health and API smoke tests. Set `XECURECODE_API_KEY` and `XECURECODE_SERVICE_ID` to enable telemetry capture. Keep both values local or in Render protected environment variables; neither belongs in source control.
 
 ## Routes
 
