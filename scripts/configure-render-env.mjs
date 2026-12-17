@@ -2,18 +2,24 @@
 
 import {
   assertRenderService,
+  assertStagingService,
   getRenderService,
+  getXecurecodeService,
   printSafeResult,
   reportFailure,
   renderApiBaseUrl,
   renderEnvPath,
   requestJson,
+  requiredHttpsUrl,
   requiredEnv,
   requireUuid,
+  xecurecodeControlBaseUrl,
   xecurecodeIngestEndpoint,
 } from "./lib/runbook.mjs";
 
 async function main() {
+  const controlBaseUrl = xecurecodeControlBaseUrl();
+  const controlToken = requiredEnv("XECURECODE_CONTROL_TOKEN");
   const renderBaseUrl = renderApiBaseUrl();
   const renderToken = requiredEnv("RENDER_API_KEY");
   const renderServiceId = requiredEnv("RENDER_SERVICE_ID");
@@ -21,8 +27,15 @@ async function main() {
   const renderEnvironmentId = process.env.RENDER_STAGING_ENVIRONMENT_ID?.trim();
   const serviceId = requireUuid("XECURECODE_STAGING_SERVICE_ID");
   const serviceName = requiredEnv("XECURECODE_STAGING_SERVICE_NAME");
+  const deployedUrl = requiredHttpsUrl("XECURECODE_STAGING_URL").toString();
   const apiKey = requiredEnv("XECURECODE_API_KEY");
   const release = requiredEnv("XECURECODE_STAGING_RELEASE");
+  const xecurecodeService = await getXecurecodeService({
+    baseUrl: controlBaseUrl,
+    token: controlToken,
+    serviceId,
+  });
+  assertStagingService(xecurecodeService, { serviceId, serviceName, deployedUrl });
   const renderService = await getRenderService({
     baseUrl: renderBaseUrl,
     token: renderToken,

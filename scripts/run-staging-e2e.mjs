@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import crypto from "node:crypto";
 import {
   assertStagingService,
   getXecurecodeService,
@@ -16,24 +17,29 @@ import {
 } from "./lib/runbook.mjs";
 
 const FAILURE_KINDS = new Set(["database", "dependency", "validation", "auth", "network", "critical"]);
+const FULL_COMMIT_SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
 function targetRequest(targetUrl, path, options = {}) {
   return requestJson({ url: targetPath(targetUrl, path).toString(), ...options });
 }
 
-function eventMatches(event, { serviceId, failurePath, startedAt }) {
+function eventMatches(event, { serviceId, failurePath, requestId, commitHash, release, startedAt }) {
   if (!event || event.serviceId !== serviceId) return false;
   const eventTime = Date.parse(event.timestamp);
   if (!Number.isFinite(eventTime) || eventTime < startedAt - 5_000) return false;
   const requestUrl = event.runtimeContext?.request?.url;
-  return requestUrl === failurePath;
+  const eventRequestId = event.runtimeContext?.request?.headers?.["x-request-id"];
+  return requestUrl === failurePath
+    && eventRequestId === requestId
+    && event.commitHash === commitHash
+    && event.release === release;
 }
 
 function caseMatches(failureCase, { serviceId, fingerprint }) {
   return failureCase?.serviceId === serviceId && failureCase?.fingerprint === fingerprint;
 }
 
-async function pollForEvidence({ baseUrl, token, serviceId, failurePath, startedAt, timeoutMs, intervalMs }) {
+async function pollForEvidence({ baseUrl, token, serviceId, failurePath, requestId, commitHash, release, startedAt, timeoutMs, intervalMs }) {
   const deadline = Date.now() + timeoutMs;
   let event;
   let failureCase;
@@ -47,7 +53,14 @@ async function pollForEvidence({ baseUrl, token, serviceId, failurePath, started
     });
     const events = unwrapData(eventsPayload)?.events;
     if (!Array.isArray(events)) throw new Error("XecureCode events response did not contain an events array");
-    event = events.find((candidate) => eventMatches(candidate, { serviceId, failurePath, startedAt }));
+    event = events.find((candidate) => eventMatches(candidate, {
+      serviceId,
+      failurePath,
+      requestId,
+      commitHash,
+      release,
+      startedAt,
+    }));
 
     if (event) {
       const casesPayload = await requestJson({
@@ -94,9 +107,20 @@ async function main() {
   const service = await getXecurecodeService({ baseUrl: controlBaseUrl, token: controlToken, serviceId });
   assertStagingService(service, { serviceId, serviceName, deployedUrl: targetUrl });
 
-  const health = await targetRequest(targetUrl, "health");
+  const nonce = crypto.randomBytes(32).toString("hex");
+  const healthResponse = await targetRequest(targetUrl, "health", {
+    requestHeaders: { "x-xecurecode-deployment-nonce": nonce },
+    returnMeta: true,
+  });
+  const health = healthResponse.payload;
   if (!health?.ok || health.telemetry !== "enabled") {
     throw new Error("Staging /health did not report ok=true and telemetry=enabled");
+  }
+  if (!FULL_COMMIT_SHA.test(health.commit || "") || health.attestation?.nonce !== nonce || health.attestation?.commitSha !== health.commit) {
+    throw new Error("Staging /health did not return a matching full-commit deployment attestation");
+  }
+  if (healthResponse.headers.get("x-xecurecode-deployment-nonce") !== nonce || healthResponse.headers.get("x-xecurecode-commit-sha") !== health.commit) {
+    throw new Error("Staging /health attestation headers did not match the challenge and body");
   }
   const normal = await targetRequest(targetUrl, "api/ok");
   if (!normal?.ok) throw new Error("Staging /api/ok did not report ok=true");
@@ -117,12 +141,18 @@ async function main() {
   }
   const requestId = failureResponse.headers.get("x-request-id");
   if (!requestId) throw new Error("Staging failure response did not include x-request-id");
+  if (failureBody.requestId !== requestId) {
+    throw new Error("Staging failure response body/header request IDs did not match");
+  }
 
   const evidence = await pollForEvidence({
     baseUrl: controlBaseUrl,
     token: controlToken,
     serviceId,
     failurePath: `/${failurePath}`,
+    requestId,
+    commitHash: health.commit,
+    release: health.release,
     startedAt,
     timeoutMs,
     intervalMs,

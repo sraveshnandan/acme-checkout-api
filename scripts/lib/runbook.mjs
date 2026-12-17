@@ -120,6 +120,7 @@ export async function requestJson({
   method = "GET",
   token,
   body,
+  requestHeaders = {},
   timeoutMs = DEFAULT_TIMEOUT_MS,
   allowStatuses = [],
   returnMeta = false,
@@ -127,7 +128,7 @@ export async function requestJson({
   const requestUrl = url ? new URL(url) : apiPath(baseUrl, path);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  const headers = { accept: "application/json" };
+  const headers = { accept: "application/json", ...requestHeaders };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (token) headers.authorization = `Bearer ${token}`;
 
