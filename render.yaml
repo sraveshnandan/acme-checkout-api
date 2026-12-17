@@ -1,10 +1,10 @@
 services:
   - type: web
-    name: xecurecode-node-sdk-e2e
+    name: acme-checkout-api
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci
+    buildCommand: npm ci && npm run build:web
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
@@ -12,7 +12,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: SERVICE_NAME
-        value: xecurecode-node-sdk-e2e
+        value: acme-checkout-api
       - key: RELEASE
         value: render-main
       - key: XECURECODE_ENDPOINT

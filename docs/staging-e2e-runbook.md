@@ -52,10 +52,10 @@ Optional settings:
 
    ```bash
    export XECURECODE_CONTROL_TOKEN='...'
-   export XECURECODE_STAGING_SERVICE_NAME='xecurecode-node-sdk-e2e-staging'
+   export XECURECODE_STAGING_SERVICE_NAME='acme-checkout-api-staging'
    export XECURECODE_STAGING_URL='https://your-staging-service.onrender.com'
    export RENDER_SERVICE_ID='...'
-   export RENDER_STAGING_SERVICE_NAME='xecurecode-node-sdk-e2e'
+   export RENDER_STAGING_SERVICE_NAME='acme-checkout-api'
    export XECURECODE_STAGING_RELEASE='render-staging'
    ```
 

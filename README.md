@@ -1,11 +1,12 @@
-# XecureCode Node SDK end-to-end fixture
+# Acme Checkout API
 
-Small Express API used to validate the XecureCode Node SDK against a deployed XecureCode environment and a Render-hosted service.
+Small Express API and React operations console used to validate the XecureCode Node SDK against a deployed XecureCode environment and a Render-hosted service.
 
 ## Local run
 
 ```bash
 npm install
+npm run build:web
 cp .env.example .env
 npm test
 npm start
@@ -18,6 +19,7 @@ The fixture is useful without credentials for health and API smoke tests. Set `X
 - `GET /health` — Render health check; never emits a test failure.
 - `GET /api/ok` — normal request with an `x-request-id` correlation header.
 - `GET /api/status` — safe runtime and failure-injection metadata.
+- `POST /api/checkout` — normal checkout or a selected failure scenario.
 - `GET /api/fail?kind=database|dependency|validation|auth|network|critical` — raises one deterministic error and returns a sanitized 500 response. The SDK Express middleware captures it.
 - `GET /api/fail/burst?count=5&kind=database` — captures a bounded burst (maximum 10) with one stable fingerprint, flushes it, and returns 202. The response reports `telemetry: "sent"`, `"failed"`, or `"disabled"`.
 
@@ -29,6 +31,8 @@ The fixture is useful without credentials for health and API smoke tests. Set `X
 - `XECURECODE_SERVICE_ID` — the service created in the XecureCode dashboard.
 
 The service uses `https://api.xecurecode.in/api/v1/ingest` by default. The app does not include rollback credentials or deployment mutation code.
+
+The root page is a minimal React operations console. It can run a normal checkout, trigger each deterministic failure category, send a bounded burst, and inspect the returned request IDs.
 
 ## Test sequence
 

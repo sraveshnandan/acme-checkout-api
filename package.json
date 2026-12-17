@@ -1,5 +1,5 @@
 {
-  "name": "xecurecode-node-sdk-e2e",
+  "name": "acme-checkout-api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -10,6 +10,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web ci && npm --prefix web run build",
     "check": "node --check src/server.js && npm run check:runbook",
     "check:runbook": "node --check scripts/lib/runbook.mjs && node --check scripts/provision-staging-service.mjs && node --check scripts/configure-render-env.mjs && node --check scripts/run-staging-e2e.mjs && node --check scripts/cleanup-staging.mjs",
     "provision:staging": "node scripts/provision-staging-service.mjs",

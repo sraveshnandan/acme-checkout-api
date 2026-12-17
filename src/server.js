@@ -1,8 +1,11 @@
 import crypto from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { ReliabilityClient } from "xecurecode-reliability-sdk";
 
-const serviceName = process.env.SERVICE_NAME || "xecurecode-node-sdk-e2e";
+const serviceName = process.env.SERVICE_NAME || "acme-checkout-api";
 const release = process.env.RELEASE || "local";
 const commitHash = process.env.RENDER_GIT_COMMIT || process.env.COMMIT_SHA || "local";
 const startedAt = Date.now();
@@ -100,6 +103,27 @@ export function createApp({ reliability = createReliabilityClient() } = {}) {
     });
   });
 
+  app.post("/api/checkout", (req, res, next) => {
+    const scenario = typeof req.query.scenario === "string"
+      ? req.query.scenario
+      : typeof req.body?.scenario === "string" ? req.body.scenario : "success";
+
+    if (scenario !== "success") {
+      const message = failureMessages[scenario] || "Deterministic checkout failure raised by the demo console";
+      const error = new Error(message);
+      error.name = `Checkout${scenario[0]?.toUpperCase() || "R"}${scenario.slice(1)}Error`;
+      error.failureKind = scenario;
+      return next(error);
+    }
+
+    return res.status(201).json({
+      ok: true,
+      orderId: `ord_${crypto.randomBytes(5).toString("hex")}`,
+      requestId: req.requestId,
+      message: "Checkout accepted",
+    });
+  });
+
   app.get("/api/fail", (req, _res, next) => {
     const kind = typeof req.query.kind === "string" ? req.query.kind : "runtime";
     const message = failureMessages[kind] || "Deterministic test failure raised by the Node SDK fixture";
@@ -149,6 +173,14 @@ export function createApp({ reliability = createReliabilityClient() } = {}) {
     app.use((error, req, res, next) => sdkMiddleware(error, telemetryRequest(req), res, next));
   }
 
+  const webDist = fileURLToPath(new URL("../web/dist/", import.meta.url));
+  if (existsSync(webDist)) {
+    app.use(express.static(webDist));
+    app.get(/^\/(?!api(?:\/|$)|health$).*/, (_req, res) => {
+      res.sendFile(path.join(webDist, "index.html"));
+    });
+  }
+
   app.use((error, req, res, _next) => {
     res.status(500).json({
       ok: false,
@@ -167,11 +199,11 @@ if (isMainModule) {
   const { app, reliability } = createApp();
   const port = Number.parseInt(process.env.PORT || "3000", 10);
   const server = app.listen(port, () => {
-    console.log(`[xecurecode-node-sdk-e2e] listening on ${port}`);
+    console.log(`[acme-checkout-api] listening on ${port}`);
   });
 
   async function shutdown(signal) {
-    console.log(`[xecurecode-node-sdk-e2e] ${signal} received; shutting down`);
+    console.log(`[acme-checkout-api] ${signal} received; shutting down`);
     server.close(async () => {
       if (reliability) {
         await reliability.flush();
